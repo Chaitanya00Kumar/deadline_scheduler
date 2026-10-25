@@ -21,5 +21,5 @@ required for each. Then a program takes in your the period of time you work ever
 ### Progress
 - [x] Core scheduler logic
 - [x] Integration of databases with scheduler
-- [ ] Integrating AI to break down and store tasks
+- [x] Integrating AI to break down and store tasks
 - [ ] GUI

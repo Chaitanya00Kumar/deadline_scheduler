@@ -92,6 +92,17 @@ def remove_task(task_id)->None:
         conn.commit()
         #conn.close()
 
+def overflow_in_days(days_ahead: int) -> bool:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT 1
+            FROM tasks
+            WHERE overflowed = 1 AND datetime(deadline) <= datetime('now', ? || ' days')
+            LIMIT 1
+        """, (days_ahead,))
+        row = cursor.fetchone()
+        return row is not None
+
 def close_base() -> None:
     conn.close()
 

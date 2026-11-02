@@ -1,0 +1,26 @@
+# Secrets
+.env
+.env.*
+*.key
+*_api_key*
+*token*.md
+Gemini_api_key.md
+groq_api_key
+
+# Python
+__pycache__/
+*.pyc
+ai_decomposer.py
+show_scheduler.py
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Archives
+*.zip
+
+
+*.md
+*.png
+*.json

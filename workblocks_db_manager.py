@@ -52,6 +52,46 @@ def load_wbs() -> list:
             workblocks.append((wb_id, start_time, end_time, mins))
         return workblocks
 
+def get_table_data():
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM workblocks")
+
+    columns = [col[0] for col in cursor.description]
+    rows = cursor.fetchall()
+
+    return columns, rows
+
+def update_task_cell(id: int, column_name: str, value: str) -> str:
+    cursor = conn.cursor()
+    EDITABLE_COLUMNS = {
+        "start_time",
+        "end_time"
+    }
+
+    value = value.strip()
+
+    if column_name in EDITABLE_COLUMNS:
+        if value != "":
+            try:
+                value = int(value)
+                value = datetime.fromisoformat(value)
+            except ValueError:
+                pass
+            
+
+        cursor.execute(f"UPDATE tasks SET {column_name} = ? WHERE id = ?", (value, id))
+        conn.commit()
+
+        cursor.execute("SELECT * FROM workblocks WHERE id = ?", (id))
+        vals = cursor.fetchall()
+        vals[3] = vals[2]-vals[1]
+        cursor.execute(f"UPDATE tasks SET mins = ? WHERE id = ?", (vals[3], id))
+
+def clear_base() -> None:
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM workblocks")
+    conn.commit
+
 def close_base() -> None:
     conn.close()
 

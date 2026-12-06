@@ -7,7 +7,7 @@ from typing import List, Literal
 from dotenv import load_dotenv
 import os
 import json
-import tasks_db_manager as tdb
+import tasks_db_manager as db_module
 
 load_dotenv()
 client = Groq(api_key=os.environ['GROQ_API_KEY'])
@@ -129,7 +129,7 @@ for task in result.tasks:
     if task.parent_task not in group_ids:
       group_ids[task.parent_task] = str(uuid.uuid4())
 
-    tdb.insert_task(
+    db_module.insert_task(
         group_ids[task.parent_task],
         task.parent_task,
         task.task_name,
@@ -139,4 +139,4 @@ for task in result.tasks:
 
 #print(result)
 
-tdb
+db_module

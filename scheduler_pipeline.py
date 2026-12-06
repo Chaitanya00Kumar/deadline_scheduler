@@ -1,68 +1,11 @@
 from datetime import datetime, timedelta
 import tasks_db_manager as dm
 import workblocks_db_manager as wbdm
-import uuid
 CAP = 120
 SPREAD = 2
 #Work time blocks
 
-# ---------- TASKS ----------
-# (parent_task, task_name, deadline, minutes)
-raw_tasks = [
-    ("NIE Final Assignment", "Literature Survey", "2026-10-16T23:59:00", 180),
-    ("NIE Final Assignment", "Biological Inspiration & Taxonomy Writing", "2026-10-16T23:59:00", 120),
-    ("NIE Final Assignment", "Problem Statement & Methodology Writing", "2026-10-16T23:59:00", 120),
-    ("NIE Final Assignment", "Applications & Performance Writing", "2026-10-16T23:59:00", 120),
-    ("NIE Final Assignment", "Ethics & Sustainability Writing", "2026-10-16T23:59:00", 60),
-    ("NIE Final Assignment", "Visual Documentation (Poster) Creation", "2026-10-16T23:59:00", 90),
-    ("NIE Final Assignment", "Report Writing", "2026-10-16T23:59:00", 120),
-    ("NIE Final Assignment", "Presentation PPT Making", "2026-10-16T23:59:00", 120),
-    ("NIE Final Assignment", "Presentation Rehearsal", "2026-10-16T23:59:00", 60),
-    ("NIE Assignment Review", "Review All NIE Assignments", "2026-10-16T23:59:00", 90),
-    ("NIE Viva Preparation", "NIE Viva Practice Session", "2026-10-17T23:59:00", 120),
-    ("FIH Assignment", "Fieldwork Interviews", "2026-10-29T23:59:00", 180),
-    ("FIH Assignment", "Participant Observation", "2026-10-29T23:59:00", 120),
-]
 
-group_ids = {}   # one shared higher_id per parent task
-for parent, name, deadline, mins in raw_tasks:
-    if parent not in group_ids:
-        group_ids[parent] = str(uuid.uuid4())
-    dm.insert_task(group_ids[parent], parent, name,
-                   datetime.fromisoformat(deadline), mins)
-
-# ---------- WORK BLOCKS ----------
-def add_blocks(day, windows):
-    # windows: [((start_hour, start_min), (end_hour, end_min)), ...]
-    for (sh, sm), (eh, em) in windows:
-        wbdm.insert_workblock(day.replace(hour=sh, minute=sm),
-                              day.replace(hour=eh, minute=em))
-
-today = datetime(2026, 10, 10)
-add_blocks(today, [((18, 0), (19, 0)), ((21, 30), (23, 0))])
-add_blocks(today + timedelta(days=1), [((10, 30), (12, 30)), ((13, 45), (14, 30))])
-
-LAST_DAY = datetime(2026, 10, 18)   # change this to end "rest of the week" earlier or later
-day = today + timedelta(days=2)
-while day <= LAST_DAY:
-    add_blocks(day, [((16, 0), (18, 30)), ((21, 0), (22, 0))])
-    day += timedelta(days=1)
-
-
-work_blocks = wbdm.load_wbs()
-#wb_id(0), start_time(1), end_time(2), mins(3)
-
-#Load and Update Tasks(And sort them by deadline)
-
-tasks = dm.load_tasks()
-sorted_tasks = sorted(tasks, key= lambda task: task[2])
-
-
-#(task_name, min_dedicated, deadline, task_id, higher_id)
-
-
-# to get the work periods in minutes to process easily
-work_periods = wbdm.load_wbs()
 
 #for i in work_blocks:
     #work_periods.append(((i[0]-i[1]).total_seconds()/60)*(-1))
@@ -137,13 +80,29 @@ def nest_tasks(work_blocks, tasks) -> None:
             else:
                 pass
 
+def run_scheduler() -> None:
+    # ---------- WORK BLOCKS ----------
+    work_blocks = wbdm.load_wbs()
+    #wb_id(0), start_time(1), end_time(2), mins(3)
 
-nest_tasks(work_blocks, considerate_sort(sorted_tasks, CAP, SPREAD))
 
-if dm.overflow_in_days(10) == True:
+    # ---------- TASKS ----------
+    # (parent_task, task_name, deadline, minutes)
+    #(task_name, min_dedicated, deadline, task_id, higher_id)
     tasks = dm.load_tasks()
+
+    #Load and Update Tasks(And sort them by deadline)
     sorted_tasks = sorted(tasks, key= lambda task: task[2])
-    nest_tasks(work_blocks, sorted_tasks)
+
+    dm.reset_overflowed()
+    nest_tasks(work_blocks, considerate_sort(sorted_tasks, CAP, SPREAD))
+
+
+    if dm.overflow_in_days(10) == True:
+        tasks = dm.load_tasks()
+        sorted_tasks = sorted(tasks, key= lambda task: task[2])
+        dm.reset_overflowed()
+        nest_tasks(work_blocks, sorted_tasks)
 
 dm.close_base()
 wbdm.close_base()

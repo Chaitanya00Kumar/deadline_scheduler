@@ -7,6 +7,8 @@ from datetime import datetime
 db_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "scheduler.db")
 conn = sq.connect(db_path)
 cursor = conn.cursor()
+wb_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workblocks.db")
+cursor.execute("ATTACH DATABASE ? AS wb_db", (wb_path))
 
 #if __name__ == "__main__":
 cursor.execute("""
@@ -41,7 +43,7 @@ def load_tasks()-> list:
         cursor.execute("""
             SELECT id, higher_id, task_name, mins_dedicated, deadline, parent_task_name
             FROM tasks
-            WHERE overflowed = 0 AND completed = 0
+            WHERE completed = 0 AND datetime(deadline) >= datetime('now')
         """)
         rows = cursor.fetchall()
 
@@ -53,6 +55,15 @@ def load_tasks()-> list:
             #(task_name, min_dedicated, deadline, task_id, higher_id, parent_task_name)
             #conn.close()
         return tasks
+
+def reset_overflowed()-> None:
+        cursor = conn.cursor()
+        cursor.execute("""
+            UPDATE tasks
+            SET overflowed = 0
+            WHERE overflowed = 1
+            """)
+        conn.commit()
 
 def mark_completed(task_id, completed_datestamp)->None:
         cursor = conn.cursor()
@@ -103,8 +114,76 @@ def overflow_in_days(days_ahead: int) -> bool:
         row = cursor.fetchone()
         return row is not None
 
+def get_workblock_time():
+      cursor = conn.cursor()
+      cursor.execute("""
+          SELECT *
+          FROM tasks
+          JOIN wb_db.workblocks
+          ON tasks.workblock_id = wb_db.workblocks.id
+          """)
+      rows = cursor.fetchall()
+      return rows
+
+def fetch_display_content():
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT tasks.id
+               tasks.parent_task_name,
+               tasks.task_name,
+               tasks.mins_dedicated,
+               wb_db.workblocks.start_time,
+               wb_db.workblocks.end_time
+            FROM tasks
+            JOIN wb_db.workblocks
+            ON tasks.workblock_id = wb_db.workblocks.id""")
+    rows = cursor.fetchall()
+    return rows
+
+def get_table_data():
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM tasks")
+
+    columns = [col[0] for col in cursor.description]
+    rows = cursor.fetchall()
+
+    return columns, rows
+
+def update_task_cell(id: int, column_name: str, value: str) -> str:
+    cursor = conn.cursor()
+    EDITABLE_COLUMNS = {
+        "parent_task_name",
+        "task_name",
+        "deadline",
+        "mins_dedicated",
+        "overflowed",
+        "completed",
+        "workblock_id",
+        "completed_at",
+    }
+    
+    INT_COLUMNS = {"mins_dedicated", "overflowed", "completed", "workblock_id"}
+    NOT_NULL_COLUMNS = {"task_name", "deadline", "mins_dedicated", "overflowed", "completed", "workblock_id"}
+
+    value = value.strip()
+
+    if column_name in EDITABLE_COLUMNS:
+        if value != "":
+            if column_name in INT_COLUMNS:
+                try:
+                    value = int(value)
+                except ValueError:
+                    raise ValueError("Expected an integer")
+            if column_name == "deadline":
+                value = datetime.fromisoformat(value)
+
+        cursor.execute(f"UPDATE tasks SET {column_name} = ? WHERE id = ?", (value, id))
+        conn.commit()
+    
+
 def close_base() -> None:
     conn.close()
+ 
 
 conn.commit()
 #conn.close()

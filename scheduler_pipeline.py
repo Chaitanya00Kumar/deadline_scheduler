@@ -105,6 +105,24 @@ def run_scheduler_pipeline(CAP:int, SPREAD:int) -> None:
 
     run_scheduler()
 
+    def combiner():
+        tasks = dm.combiner_pull()
+        #loading id0, higher_id1, task_name2, mins_dedicated3, deadline4, workblock_id5, parent_task_name6
+        #inserting higher_id, parent_task_name, task_name, deadline, mins_dedicated
+        #removing task_id
+        i = 0
+        while i < len(tasks)-1:
+            if tasks[i][1] == tasks[i+1][1] and tasks[i][2] == tasks[i+1][2] and tasks[i][5] == tasks[i+1][5]:
+                dm.update_time(task_id=tasks[i][0], mins_dedicated= tasks[i][3]+tasks[i+1][3])
+                dm.remove_task(tasks[i+1][0])
+                tasks.pop(i+1)
+            else:
+                i += 1
+
+    combiner()
+
+
+
 #dm.close_base()
 #wbdm.close_base()
 

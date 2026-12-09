@@ -227,6 +227,41 @@ def update_task_cell(id: int, column_name: str, value: str) -> str:
 
         cursor.execute(f"UPDATE tasks SET {column_name} = ? WHERE id = ?", (value, id))
         conn.commit()
+
+def combiner_pull()-> list:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT id, higher_id, task_name, mins_dedicated, deadline, workblock_id, parent_task_name
+            FROM tasks
+            WHERE completed = 0 AND datetime(deadline) >= datetime('now')
+        """)
+        rows = cursor.fetchall()
+
+        tasks = []
+        for row in rows:
+            task_id, higher_id, task_name, mins_dedicated, deadline_str, workblock_id, parent_task_name = row
+            deadline = datetime.fromisoformat(deadline_str)
+            tasks.append((
+                            task_id,
+                            higher_id,
+                            task_name,
+                            mins_dedicated,
+                            deadline,
+                            workblock_id,
+                            parent_task_name
+                        ))
+            #(task_name, min_dedicated, deadline, task_id, higher_id, parent_task_name)
+            #conn.close()
+        return tasks
+
+def update_time(task_id, mins_dedicated):
+     cursor = conn.cursor()
+     cursor.execute("""
+             UPDATE tasks
+             SET mins_dedicated = ?
+             WHERE id = ?
+             """, (mins_dedicated, task_id))
+     conn.commit()
     
 
 def close_base() -> None:

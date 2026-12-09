@@ -1,5 +1,5 @@
 from textual.app import App, ComposeResult
-from textual.widgets import TabbedContent, TabPane, Label, Button, DataTable, Input, ListItem, ListView, MaskedInput, Checkbox
+from textual.widgets import TabbedContent, TabPane, Label, Button, DataTable, Input, ListItem, ListView, MaskedInput, Checkbox, RadioButton, RadioSet
 from textual.screen import ModalScreen
 from textual.containers import Vertical, Horizontal
 from textual.validation import Validator, ValidationResult
@@ -7,8 +7,13 @@ import tasks_db_manager as tdb
 import workblocks_db_manager as wdb
 import wb_data
 from datetime import datetime
+import scheduler_pipeline as scp
 
 LOCKED_COLUMNS = {"id", "higher_id", "mins"}
+
+def format_iso_human(iso_str: str) -> str:
+    dt = datetime.fromisoformat(iso_str)
+    return dt.strftime("%b %d, %Y at %I:%M %p")
 
 class EditCellModal(ModalScreen[str|None]):
     def __init__(self, column_name: str, current_val: str):
@@ -212,25 +217,176 @@ class CSVEditPane(TabPane):
         elif event.button.id == "del-btn":
             self.func.delete_wb(int(event.button.name))
             self.refresh_wb_list()
+
+#-------------TAB 2------------------------------------------
+
+class SchedulerSettings(ModalScreen[str|None]):
+    def compose(self) -> ComposeResult:
+        with Horizontal():
+            with Vertical():
+                yield Label("SPREAD")
+                yield Label("""Adjust the when a same task should be performed""")
+                yield Label("""after a different task.""")
+                yield RadioSet(
+                    "0", "1", "2", "3", "4", id="spread"
+                )
+
+            with Vertical():
+                yield Label("CAP")
+                yield Label("Adjust the maximum time you will spend on a task.")
+                yield RadioSet(
+                    "60min", "120min", "180min", id="cap"
+                )
+
+        yield Button(label="Done", id="done")
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+            if event.button.id == "done":
+                results = []
+                spread_obj = self.query_one("#spread", RadioSet)
+                cap_obj = self.query_one("#cap", RadioSet)
+                spread_val = str(spread_obj.pressed_button.label) if spread_obj.pressed_button else "1"
+                cap_val = str(cap_obj.pressed_button.label) if cap_obj.pressed_button else "60min"
+                results.append(spread_val)
+                results.append(cap_val)
+
+                print("DONE CLICKED")
+                print("RESULTS:", results)
+                self.dismiss(results)
+
+class SchedulerShow(TabPane):
+
+    DEFAULT_CSS = """
+        SchedulerShow ListView {
+            height: 1fr;
+        }
+
+        SchedulerShow ListItem {
+            height: auto;
+            padding: 0;
+            margin: 0;
+        }
+
+        SchedulerShow Vertical {
+            height: auto;
+        }
+
+        SchedulerShow Label {
+            height: 1;
+            margin: 0;
+        }
+
+        SchedulerShow Checkbox {
+            height: auto;
+            margin: 0;
+            padding: 0;
+        }
+
+        .wb-heading {
+            text-style: bold;
+            color: cyan;
+        }
+        """
+
+    def __init__(self, title:str, func_module, id:str|None):
+            super().__init__(title, id=id)
+            self.func = func_module
+
+    def compose(self) -> ComposeResult:
+        yield Button(label="re-calculate", variant="warning", id="re-calc", compact=True)
+        yield ListView(id="schedule")
+        yield ListView(id="overflows")
+
+    def refresh_view(self) -> None:
+            data = self.func.fetch_display_content()
+            list_view = self.query_one("#schedule", ListView)
+            list_view.clear()
+            overflow_list = self.query_one("#overflows", ListView)
+            wiin10, af10, missed = self.func.overflow_lists()
+            overflow_list.clear()
+            
+            for key, tasks in data.items():
+                block = []
+                block.append(Label(f"━━━━{key[1]} to {key[2]}━━━━", id=f"wb-{str(key[0])}"))
     
+                for task in tasks:
+                    block.append(Checkbox(label=f"{task[1]} -- {task[2]} - Minutes dedicated: {task[3]}", id=f"tsk-{str(task[0])}"))
+    
+                list_view.append(ListItem(Vertical(*block)))
+
+            overflow_list.append(Label("[red]URGENT OVERFLOWS[/red]"))
+            if len(wiin10) > 0:
+                overflow_list.append(Label("It is reccomended to add more workblocks to ensure no overflows within 10 days and to make sure these tasks get done on time."))
+                for item in wiin10:
+                    overflow_list.append(Label(f"[red]ID: {item[0]} - {item[1]} - {item[2]} deadline: {format_iso_human(item[3])}[/red]"))
+
+            else:
+                overflow_list.append(Label("None"))
+
+            overflow_list.append(Label("[yellow]NON-URGENT OVERFLOWS[/yellow]"))
+            if len(af10) > 0:
+                for item in af10:
+                    overflow_list.append(Label(f"[yellow]ID: {item[0]} - {item[1]} - {item[2]} deadline: {format_iso_human(item[3])}[/yellow]"))
+            else:
+                            overflow_list.append(Label("None"))
+
+            overflow_list.append(Label("MISSED DEADLINES"))
+            if len(missed) > 0:
+                for item in missed:
+                    overflow_list.append(Label(f"ID: {item[0]} - {item[1]} - {item[2]} deadline: {format_iso_human(item[3])}"))
+            else:
+                            overflow_list.append(Label("None"))
+
+    def on_mount(self) -> None:
+
+        self.refresh_view()
+
+    def re_calc(self, results) -> None:
+        spread = int(results[0])
+        cap = int(results[1].replace("min", ""))
+
+        scp.run_scheduler_pipeline(cap, spread)
+        self.refresh_view()
+    
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "re-calc":
+            
+            self.app.push_screen(SchedulerSettings(), self.re_calc)
+            
+
+
+
+                
+
 
 class MainTUI(App):
     def compose(self) -> ComposeResult:
-        with TabbedContent("Tab1", "Tab2", "Tab3"):
-            with TabPane("Tab1"):
-                yield Label("T1")
-            with TabPane("Tab2"):
-                yield Label("T2")
-            with TabPane("Tab3"):
-                #yield TableTab("Database Editor", id="db-tab")
-                with TabbedContent("Db_Editor"):
-                    yield TableTab(title="Tasks Database", db_module=tdb, id="tdb-tab")
-                #with TabbedContent("Db_Editor"):
-                    yield TableTab(title="Workblocks Database", db_module=wdb, id="wdb-tab")
-                    yield CSVEditPane(title="Workblocks", func_module=wb_data, id="wb-data-tab")
+        with Horizontal():
+            with TabbedContent("Tab1", "Tab2", "Tab3"):
+                with TabPane("Tab1"):
+                    yield Label("T1")
+                with TabPane("Tab2"):
+                    with TabbedContent("Schedule View"):
+                        yield SchedulerShow(title="Schedule Viewer", func_module=tdb, id="schedule-view")
+                with TabPane("Tab3"):
+                    #yield TableTab("Database Editor", id="db-tab")
+                    with TabbedContent("Db_Editor"):
+                        yield TableTab(title="Tasks Database", db_module=tdb, id="tdb-tab")
+                    #with TabbedContent("Db_Editor"):
+                        yield TableTab(title="Workblocks Database", db_module=wdb, id="wdb-tab")
+                        yield CSVEditPane(title="Workblocks", func_module=wb_data, id="wb-data-tab")
+
+        yield Button("Quit", id="quit", variant="error", compact=True)
+                
 
     def on_mount(self) -> None:
         wb_data.next_three_weeks()
+
+    def on_button_pressed(self, event: Button.Pressed):
+        if event.button.id == "quit":
+            wdb.close_base()
+            tdb.close_base()
+            self.exit()
 
 
 if "__main__" == __name__:

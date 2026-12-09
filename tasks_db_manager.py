@@ -2,13 +2,14 @@ import sqlite3 as sq
 import os
 import uuid
 from datetime import datetime
+from collections import defaultdict
 
 
 db_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "scheduler.db")
 conn = sq.connect(db_path)
 cursor = conn.cursor()
 wb_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workblocks.db")
-cursor.execute("ATTACH DATABASE ? AS wb_db", (wb_path))
+cursor.execute("ATTACH DATABASE ? AS wb_db", (wb_path,))
 
 #if __name__ == "__main__":
 cursor.execute("""
@@ -128,17 +129,64 @@ def get_workblock_time():
 def fetch_display_content():
     cursor = conn.cursor()
     cursor.execute("""
-        SELECT tasks.id
-               tasks.parent_task_name,
-               tasks.task_name,
-               tasks.mins_dedicated,
-               wb_db.workblocks.start_time,
-               wb_db.workblocks.end_time
-            FROM tasks
-            JOIN wb_db.workblocks
-            ON tasks.workblock_id = wb_db.workblocks.id""")
+        SELECT
+            t.id,
+            t.parent_task_name,
+            t.task_name,
+            t.mins_dedicated,
+            wb.id,
+            wb.start_time,
+            wb.end_time
+        FROM tasks AS t
+        JOIN wb_db.workblocks AS wb
+            ON t.workblock_id = wb.id
+        ORDER BY wb.start_time
+    """)
     rows = cursor.fetchall()
-    return rows
+
+    arranged = defaultdict(list)
+
+    for row in rows:
+        start = datetime.fromisoformat(row[5])
+        end = datetime.fromisoformat(row[6])
+
+        start = f"{start.strftime('%H:%M')} - {start.strftime('%d/%m/%Y')}"
+        end = f"{end.strftime('%H:%M')} - {end.strftime('%d/%m/%Y')}"
+
+        workblock_key = (row[4], start, end) 
+        arranged[workblock_key].append((row[0], row[1], row[2], row[3]))
+
+    return arranged
+
+def overflow_lists():
+    cursor = conn.cursor()
+
+    #within 10 days
+    cursor.execute("""SELECT id, parent_task_name, task_name, deadline
+                        FROM tasks
+                        WHERE overflowed = 1
+                        AND datetime(deadline) <= datetime('now', '+10 days')
+                        AND datetime(deadline) >= datetime('now')
+                        AND completed = 0""")
+
+    wiin10 = cursor.fetchall()
+
+    cursor.execute("""SELECT id, parent_task_name, task_name, deadline
+                        FROM tasks
+                        WHERE overflowed = 1
+                        AND datetime(deadline) > datetime('now', '+10 days')
+                        AND completed = 0""")
+
+    af10 = cursor.fetchall()
+
+    cursor.execute("""SELECT id, parent_task_name, task_name, deadline
+                        FROM tasks
+                        WHERE completed = 0
+                        AND datetime(deadline) < datetime('now')""")
+
+    missed = cursor.fetchall()
+
+    return wiin10, af10, missed
 
 def get_table_data():
     cursor = conn.cursor()
@@ -175,7 +223,7 @@ def update_task_cell(id: int, column_name: str, value: str) -> str:
                 except ValueError:
                     raise ValueError("Expected an integer")
             if column_name == "deadline":
-                value = datetime.fromisoformat(value)
+                value = value
 
         cursor.execute(f"UPDATE tasks SET {column_name} = ? WHERE id = ?", (value, id))
         conn.commit()

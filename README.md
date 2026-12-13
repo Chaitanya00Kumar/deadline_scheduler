@@ -7,18 +7,31 @@ The current rough idea is that the person provides their list of tasks/assignmen
 required for each. Then a program takes in your the period of time you work everyday, your tasks, nests them in these work blocks and displays your daily work.
 
 ### Features
-- Breaks down and estimates task times for you
-- Efficiency in time management
-- Reduces paralysis of over planning and sets clear goals for procrastinators
-- Open source
+- AI-powered task decomposition: Breaks larger assignments and responsibilities into smaller, manageable subtasks and estimates their required time.
+- Automated scheduling.
+- Deadline and overflow management: Keeps track of unfinished tasks and highlights scheduling conflicts and overdue work.
+- Customisable workblocks: Allows users to define their available working hours and recurring schedules.
+- Reduced planning overhead.
+- Open source: Free to use, modify, and contribute to.
 
 ### Tech Stack
-- Python
-- SQLite
-- Google Gemini AI
+- Language: Python
+- Database: SQLite
+- AI Integration: Groq API (LLM-powered task decomposition)
+- Terminal User Interface: Textual
 
 ### Progress
-- [x] Core scheduler logic
-- [x] Integration of databases with scheduler
-- [x] Integrating AI to break down and store tasks
-- [x] TUI
+### Completed
+- [x] Core scheduling algorithm
+- [x] Database integration
+- [x] AI-powered task decomposition and time estimation
+- [x] Task and deadline management
+- [x] Customisable recurring workblocks
+- [x] Terminal User Interface (TUI)
+
+### Planned
+- [ ] **Blackout Times:** Account for periods when users are unavailable.
+- [ ] **Adaptive Time Estimation:** Use real task completion data to improve future estimates.
+- [ ] **Dynamic Rescheduling:** Adapt schedules to unfinished tasks, changing deadlines, and availability.
+- [ ] **Improved AI Decomposition:** Improve task breakdowns and estimation accuracy.
+- [ ] **Scheduling Improvements:** Refine task distribution and workload balancing.

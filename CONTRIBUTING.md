@@ -2,13 +2,11 @@
 
 First of all, thank you for taking an interest in Slate!
 
-Slate is an open-source project originally conceptualised and developed by [Your Full Name].
+Slate was originally conceptualised and developed by Chaitanya00Kumar, who retains credit for the project's original conception and development.
 
 ## Contribution and Attribution
 
-The original creator retains credit for the initial conception, architecture, and development of Slate.
-
-Contributors who make substantial contributions to the project will be recognised as contributors.
+Contributors who make substantial contributions to Slate will be recognised through GitHub's automatically generated Contributors section.
 
 ### What qualifies as a substantial contribution?
 
@@ -18,23 +16,19 @@ Examples include:
 - Improving or redesigning existing functionality.
 - Making meaningful improvements to the scheduling algorithm or backend architecture.
 - Fixing significant bugs or performance issues.
-- Making substantial improvements to the user interface or overall project structure.
+- Making substantial improvements to the user interface or project structure.
 
-Minor changes such as correcting typos, fixing formatting, or making trivial documentation edits are appreciated, but do not automatically qualify for formal contributor recognition.
-
-### Contributor Recognition
-
-Recognised contributors may be credited in the project's README and CONTRIBUTORS.md file.
+Minor changes such as correcting typos, formatting, or trivial documentation edits are appreciated but do not automatically qualify as substantial contributions.
 
 Recognition is based on the significance, quality, and impact of the contribution rather than simply the number of commits.
 
-All contributors retain the copyright to their respective contributions, subject to the project's MIT License.
+All contributors retain copyright to their respective contributions, subject to the project's MIT License.
 
 ## How to Contribute
 
 1. Fork the repository.
 2. Create a branch for your changes.
-3. Make and test your modifications.
+3. Implement and test your modifications.
 4. Submit a Pull Request explaining your contribution.
 5. Wait for review and approval.
 

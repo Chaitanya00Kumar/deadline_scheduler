@@ -1,5 +1,4 @@
-# Deadline Scheduler
-(will choose a better name as the project progresses)
+# Slate - The Task Scheduler
 
 The purpose of this project is to build a simple, kinda student focused deadline scheduler. Simple calendar apps just create events and do not actively display you whats important,
 what is to be done for the day. This project is to help you with that.
@@ -22,4 +21,4 @@ required for each. Then a program takes in your the period of time you work ever
 - [x] Core scheduler logic
 - [x] Integration of databases with scheduler
 - [x] Integrating AI to break down and store tasks
-- [ ] GUI
+- [x] TUI

@@ -1,19 +1,48 @@
 from textual.app import App, ComposeResult
-from textual.widgets import TabbedContent, TabPane, Label, Button, DataTable, Input, ListItem, ListView, MaskedInput, Checkbox, RadioButton, RadioSet
+from textual.widgets import TabbedContent, TabPane, Label, Button, DataTable, Input, ListItem, ListView, MaskedInput, Checkbox, RadioButton, RadioSet, TextArea, LoadingIndicator, Static
 from textual.screen import ModalScreen
-from textual.containers import Vertical, Horizontal
+from textual.containers import Vertical, Horizontal, VerticalScroll
 from textual.validation import Validator, ValidationResult
+from textual import work
 import tasks_db_manager as tdb
 import workblocks_db_manager as wdb
 import wb_data
 from datetime import datetime
 import scheduler_pipeline as scp
+import ai_decomposer_groq
+import ai_context_maker
+import os
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+RAW = os.path.join(BASE, "user_context.md")
+SHORT = os.path.join(BASE, "ai_context.md")
 
 LOCKED_COLUMNS = {"id", "higher_id", "mins"}
 
 def format_iso_human(iso_str: str) -> str:
     dt = datetime.fromisoformat(iso_str)
     return dt.strftime("%b %d, %Y at %I:%M %p")
+
+class DeleteModal(ModalScreen[str | None]):
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="dialog"):
+            yield Label("Enter the ID of the record to delete:")
+            yield Input(placeholder="Record ID", id="delete-id")
+
+            with Horizontal():
+                yield Button("Delete", variant="error", id="confirm-delete")
+                yield Button("Cancel", variant="primary", id="cancel-delete")
+
+    def on_button_pressed(self, event: Button.Pressed):
+        if event.button.id == "confirm-delete":
+            record_id = self.query_one("#delete-id", Input).value.strip()
+
+            if record_id:
+                self.dismiss(record_id)
+
+        elif event.button.id == "cancel-delete":
+            self.dismiss(None)
 
 class EditCellModal(ModalScreen[str|None]):
     def __init__(self, column_name: str, current_val: str):
@@ -34,10 +63,25 @@ class EditCellModal(ModalScreen[str|None]):
             self.dismiss(None)
 
 class TableTab(TabPane):
+    DEFAULT_CSS = """
+    TableTab {
+        height: 1fr;
+    }
+
+    TableTab DataTable {
+        height: 1fr;
+        overflow-y: auto;
+        overflow-x: auto;
+    }
+    """
+
     def __init__(self, title:str, db_module, id:str|None):
         super().__init__(title, id=id)
         self.db = db_module
         #db_module = self.db
+
+    def on_show(self) -> None:
+        self.refresh_table()
 
     def refresh_table(self):
         columns, rows = self.db.get_table_data()
@@ -68,18 +112,30 @@ class TableTab(TabPane):
 
         self.app.push_screen(EditCellModal(column_name, str(event.value)), save_edit)
 
-
     def compose(self) -> ComposeResult:
         yield DataTable()
+        yield Button(label="Delete", variant="error", id="delete")
 
     def on_mount(self) -> None:
         columns, rows = self.db.get_table_data()
         table = self.query_one(DataTable)
+        
         for col in columns:
             table.add_column(col, key=col)
-        for row in rows:
-            row_values = [str(val) if val is not None else "" for val in row]
-            table.add_row(*row_values, key=str(row[0]))
+
+        self.refresh_table()
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == 'delete':
+            def delete_cell(id)->None:
+                try:
+                    self.db.remove_task(id)
+                except:
+                    pass
+
+                self.refresh_table()
+
+            self.app.push_screen(DeleteModal(), delete_cell)
 
 class TimeValidator(Validator):
     def validate(self, value:str) -> ValidationResult:
@@ -314,28 +370,28 @@ class SchedulerShow(TabPane):
     
                 list_view.append(ListItem(Vertical(*block)))
 
-            overflow_list.append(Label("[red]URGENT OVERFLOWS[/red]"))
+            overflow_list.append(ListItem(Label("[red]URGENT OVERFLOWS[/red]")))
             if len(wiin10) > 0:
-                overflow_list.append(Label("It is reccomended to add more workblocks to ensure no overflows within 10 days and to make sure these tasks get done on time."))
+                overflow_list.append(ListItem(Label("It is reccomended to add more workblocks to ensure no overflows within 10 days and to make sure these tasks get done on time.")))
                 for item in wiin10:
-                    overflow_list.append(Label(f"[red]ID: {item[0]} - {item[1]} - {item[2]} deadline: {format_iso_human(item[3])}[/red]"))
+                    overflow_list.append(ListItem(Label(f"[red]ID: {item[0]} - {item[1]} - {item[2]} deadline: {format_iso_human(item[3])}[/red]")))
 
             else:
-                overflow_list.append(Label("None"))
+                overflow_list.append(ListItem(Label("None")))
 
-            overflow_list.append(Label("[yellow]NON-URGENT OVERFLOWS[/yellow]"))
+            overflow_list.append(ListItem(Label("[yellow]NON-URGENT OVERFLOWS[/yellow]")))
             if len(af10) > 0:
                 for item in af10:
-                    overflow_list.append(Label(f"[yellow]ID: {item[0]} - {item[1]} - {item[2]} deadline: {format_iso_human(item[3])}[/yellow]"))
+                    overflow_list.append(ListItem(Label(f"[yellow]ID: {item[0]} - {item[1]} - {item[2]} deadline: {format_iso_human(item[3])}[/yellow]")))
             else:
-                            overflow_list.append(Label("None"))
+                            overflow_list.append(ListItem(Label("None")))
 
-            overflow_list.append(Label("MISSED DEADLINES"))
+            overflow_list.append(ListItem(Label("MISSED DEADLINES")))
             if len(missed) > 0:
                 for item in missed:
-                    overflow_list.append(Label(f"ID: {item[0]} - {item[1]} - {item[2]} deadline: {format_iso_human(item[3])}"))
+                    overflow_list.append(ListItem(Label(f"ID: {item[0]} - {item[1]} - {item[2]} deadline: {format_iso_human(item[3])}")))
             else:
-                            overflow_list.append(Label("None"))
+                            overflow_list.append(ListItem(Label("None")))
 
     def on_mount(self) -> None:
 
@@ -353,10 +409,98 @@ class SchedulerShow(TabPane):
             
             self.app.push_screen(SchedulerSettings(), self.re_calc)
             
+#--------------- TAB 1 ----------------------------
 
+class AI_decomposer_pane(TabPane):
+    def __init__(self, title:str, func_module, id:str|None):
+        super().__init__(title, id=id)
+        self.func = func_module
 
+    def compose(self) -> ComposeResult:
+        yield Label("TASKS DUMP", id="tsks-dump")
+        teXt = "Enter all the information about all tasks or deadlines you have over here!"
+        yield LoadingIndicator(id="loading")
+        yield TextArea(placeholder=teXt, id="text-area")
+        yield Static(content="", id="status")
+        yield Button(label="Decompose", id="dcmpse", variant="primary")
+        yield Label("")
+        
 
-                
+    def on_mount(self):
+        self.query_one("#loading", LoadingIndicator).display = False
+
+    def on_button_pressed(self, event:Button.Pressed):
+        if event.button.id == "dcmpse":
+            usr_dmp = self.query_one("#text-area", TextArea).text
+            self.query_one("#loading").display = True
+            self.query_one("#status").update("AI is working...")
+            self.decomposer(prmpt=usr_dmp)
+
+    @work(thread=True)
+    def decomposer(self, prmpt:str):
+        self.query_one("#dcmpse", Button).disabled = True
+        self.query_one("#text-area", TextArea).clear()
+        try:
+            result = self.func.decomposition(prmpt)
+
+            self.app.call_from_thread(self.show_result, result)
+
+        except Exception as e:
+            self.app.call_from_thread(self.show_error, str(e))
+            
+    def show_result(self, result):
+        self.query_one("#loading").display = False
+        self.query_one("#dcmpse", Button).disabled = False
+        self.query_one("#status").update("Decomposition complete!")
+
+    def show_error(self, error):
+        self.query_one("#loading").display = False
+        self.query_one("#dcmpse", Button).disabled = False
+        self.query_one("#status").update(f"Error: {error}")
+
+class ContextViewers(TabPane):
+    def __init__(self, title:str, id:str|None):
+        super().__init__(title, id=id)
+
+    def read_contexts(self):
+        with open(file=RAW, mode='r', encoding="utf-8") as usr_file:
+            user_context_content = usr_file.read()
+
+        with open(file=SHORT, mode='r', encoding="utf-8") as ai_file:
+            ai_context_content = ai_file.read()
+
+        return user_context_content, ai_context_content
+
+    def compose(self):
+        ucc, acc = self.read_contexts()
+        with Horizontal():
+            with Vertical():
+                yield Label("User Context")
+                yield TextArea(text=ucc, id='user-context')
+
+            with Vertical():
+                yield Label("AI Context")
+                yield TextArea(text=acc, id='ai-context')
+
+            yield Button(label="Generate AI context", variant="warning", id="contextualize")
+
+    def on_mount(self):
+        self.read_contexts()
+
+    def on_text_area_changed(self, event: TextArea.Changed):
+        if event.text_area.id == "user-context":
+            with open(RAW, "w", encoding="utf-8") as f:
+                f.write(event.text_area.text)
+
+        elif event.text_area.id == "ai-context":
+            with open(SHORT, "w", encoding="utf-8") as f:
+                f.write(event.text_area.text)
+
+    def on_button_pressed(self, event:Button.Pressed):
+            if event.button.id == "contextualize":
+                ai_context_maker.rebuild_short_notes()
+                with open(file=SHORT, mode='r', encoding="utf-8") as ai_file:
+                    self.query_one("#ai-context", TextArea).text = ai_file.read()
 
 
 class MainTUI(App):
@@ -364,7 +508,9 @@ class MainTUI(App):
         with Horizontal():
             with TabbedContent("Tab1", "Tab2", "Tab3"):
                 with TabPane("Tab1"):
-                    yield Label("T1")
+                    with TabbedContent("AI Decomposer"):
+                        yield AI_decomposer_pane(title="Tasks Defining", func_module=ai_decomposer_groq, id="tasks-decomposer")
+                        yield ContextViewers(title="Context Viewers", id="context-viewers")
                 with TabPane("Tab2"):
                     with TabbedContent("Schedule View"):
                         yield SchedulerShow(title="Schedule Viewer", func_module=tdb, id="schedule-view")

@@ -52,6 +52,14 @@ def load_wbs() -> list:
             workblocks.append((wb_id, start_time, end_time, mins))
         return workblocks
 
+def remove_task(id)->None:
+        cursor = conn.cursor()
+        cursor.execute("""
+            DELETE FROM workblocks
+            WHERE id = ?
+        """, (id,))
+        conn.commit()
+
 def get_table_data():
     cursor = conn.cursor()
     cursor.execute("SELECT * FROM workblocks")

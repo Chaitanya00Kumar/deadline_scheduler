@@ -9,6 +9,14 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 RAW = os.path.join(BASE, "user_context.md")
 SHORT = os.path.join(BASE, "ai_context.md")
 
+if not os.path.exists(RAW):
+    with open(file=RAW, mode="w", newline=""):
+        pass
+
+if not os.path.exists(SHORT):
+    with open(file=SHORT, mode="w", newline=""):
+        pass
+
 def notes_are_stale():
     if not os.path.exists(SHORT):
         return True
@@ -38,20 +46,4 @@ Rules:
 
     with open(SHORT, "w", encoding="utf-8") as f:
         f.write(condensed)
-        
 
-def get_short_notes():
-    try:
-        if notes_are_stale():
-            rebuild_short_notes()
-    except Exception as e:  # API down: use whatever short file already exists
-        print(f"Error occurred: {e}")
-          # API down: use whatever short file already exists
-    if os.path.exists(SHORT):
-        with open(SHORT, "r", encoding="utf-8") as f:
-            return f.read()
-    return ""
-
-
-if __name__ == "__main__":
-    print(get_short_notes())

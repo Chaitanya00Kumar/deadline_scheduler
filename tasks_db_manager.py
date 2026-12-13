@@ -6,7 +6,7 @@ from collections import defaultdict
 
 
 db_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "scheduler.db")
-conn = sq.connect(db_path)
+conn = sq.connect(db_path, check_same_thread=False)
 cursor = conn.cursor()
 wb_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workblocks.db")
 cursor.execute("ATTACH DATABASE ? AS wb_db", (wb_path,))

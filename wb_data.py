@@ -8,6 +8,11 @@ DAY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
 
 wb_data_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Wb_data.csv")
 
+if not os.path.exists(wb_data_file):
+    with open(wb_data_file, "w", newline="") as file:
+        writer = csv.writer(file)
+        writer.writerow(["SNo", "start_time", "end_time", "(Freq)SuMoTuWeThFrSa"])
+
 dt = datetime(2026, 12, 3, 8, 30)
 
 '''with open(wb_data_file, mode='w', newline='\n') as file:

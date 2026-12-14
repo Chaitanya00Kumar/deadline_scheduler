@@ -1,0 +1,4 @@
+textual==8.2.8
+groq
+python-dotenv
+pydantic

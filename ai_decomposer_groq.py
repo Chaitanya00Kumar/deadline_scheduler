@@ -20,6 +20,9 @@ ActivityTag = Literal["research", "reading", "writing", "ppt_making",
 
 def decomposition(usr_prmpt:str):
 
+  today = datetime.now().date()
+  weekday = today.strftime("%A")
+
   class Task(BaseModel):
       subject: Subject = Field(description="Course this task belongs to. Pick the closest match from the allowed values.")
       parent_task: str = Field(description="Name of the overall assignment or goal this task belongs to, e.g. 'FEE record submission'. Never a generic word like 'Academic' or 'Homework'.")
@@ -46,7 +49,32 @@ def decomposition(usr_prmpt:str):
       ai_context = file.read()
 
 
-  prompt = "CONTEXT: " + ai_context + " USER PROMPT/DUMP: " + usr_prmpt
+  prompt = f"""
+    CURRENT DATE: {today.isoformat()} ({weekday})
+
+    DATE RULES:
+    - Resolve relative dates using the current date.
+    - Today/tomorrow mean the corresponding calendar dates.
+    - This week = current Monday-Sunday; next week = following Monday-Sunday.
+    - End of this week/next week = respective Sunday.
+    - "Next [weekday]" means its next occurrence.
+    - Never assume an unspecified deadline is tomorrow.
+    - Never invent deadlines when information is insufficient.
+    - Preserve explicitly stated dates.
+    - Use YYYY-MM-DDTHH:MM:SS format; date-only deadlines use 23:59:00.
+
+    TASK RULES:
+    - Use the provided context to estimate realistic work durations.
+    - Account for recurring activities and supplied time estimates.
+    - Break larger tasks into manageable subtasks.
+    - Keep subtasks belonging to the same assignment under the same deadline.
+
+    USER CONTEXT:
+    {ai_context}
+
+    USER INPUT:
+    {usr_prmpt}
+    """
 
   schema = AllTasks.model_json_schema()
   schema = make_strict(schema)

@@ -35,3 +35,7 @@ required for each. Then a program takes in your the period of time you work ever
 - [ ] **Dynamic Rescheduling:** Adapt schedules to unfinished tasks, changing deadlines, and availability.
 - [ ] **Improved AI Decomposition:** Improve task breakdowns and estimation accuracy.
 - [ ] **Scheduling Improvements:** Refine task distribution and workload balancing.
+
+## Demo
+
+![Slate Demo](assets/example.gif)

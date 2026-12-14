@@ -66,13 +66,22 @@ def reset_overflowed()-> None:
             """)
         conn.commit()
 
-def mark_completed(task_id, completed_datestamp)->None:
+def mark_completed(task_id, mins_dedicated)->None:
         cursor = conn.cursor()
         cursor.execute("""
             UPDATE tasks
             SET completed = 1, completed_at = ?
             WHERE id = ?
-        """, (completed_datestamp, task_id))
+        """, (mins_dedicated, task_id))
+        conn.commit()
+
+        cursor.execute("""
+            UPDATE wb_db.workblocks
+            SET start_time = datetime(start_time, '+' || ? || ' minutes')
+            WHERE id = (
+                SELECT workblock_id
+                FROM tasks
+                WHERE id = ?)""", (mins_dedicated, task_id))
         conn.commit()
         #conn.close()
 
@@ -140,6 +149,7 @@ def fetch_display_content():
         FROM tasks AS t
         JOIN wb_db.workblocks AS wb
             ON t.workblock_id = wb.id
+        WHERE t.completed = 0
         ORDER BY wb.start_time
     """)
     rows = cursor.fetchall()

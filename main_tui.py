@@ -276,6 +276,21 @@ class CSVEditPane(TabPane):
 
 #-------------TAB 2------------------------------------------
 
+class TaskCompletion(ModalScreen[bool]):
+    def compose(self) -> ComposeResult:
+        with Vertical(id="dialog"):
+            yield Label("Are you sure you want to mark this task as completed?")
+            with Horizontal():
+                yield Button("Yes", variant="success", id="yes")
+                yield Button("No", variant="error", id="no")
+
+    def on_button_pressed(self, event: Button.Pressed):
+        if event.button.id == "yes":
+            self.dismiss(True)
+        elif event.button.id == "no":
+            self.dismiss(False)
+
+
 class SchedulerSettings(ModalScreen[str|None]):
     def compose(self) -> ComposeResult:
         with Horizontal():
@@ -360,12 +375,15 @@ class SchedulerShow(TabPane):
             overflow_list = self.query_one("#overflows", ListView)
             wiin10, af10, missed = self.func.overflow_lists()
             overflow_list.clear()
+
+            self.task_mins = {}
             
             for key, tasks in data.items():
                 block = []
                 block.append(Label(f"━━━━{key[1]} to {key[2]}━━━━", id=f"wb-{str(key[0])}"))
     
                 for task in tasks:
+                    self.task_mins[task[0]] = task[3]
                     block.append(Checkbox(label=f"{task[1]} -- {task[2]} - Minutes dedicated: {task[3]}", id=f"tsk-{str(task[0])}"))
     
                 list_view.append(ListItem(Vertical(*block)))
@@ -408,6 +426,26 @@ class SchedulerShow(TabPane):
         if event.button.id == "re-calc":
             
             self.app.push_screen(SchedulerSettings(), self.re_calc)
+
+    def handle_completion(self, confirmed, task_id, mins, checkbox):
+        if confirmed:
+            self.func.mark_completed(task_id, mins)
+            self.refresh_view()
+        else:
+            checkbox.value = False
+
+    def on_checkbox_changed(self, event: Checkbox.Changed):
+        if not event.value:
+            return
+
+        checkbox = event.checkbox
+        task_id = int(checkbox.id.replace("tsk-", ""))
+        mins = self.task_mins[task_id]
+
+        def callback(confirmed):
+            self.handle_completion(confirmed, task_id, mins, checkbox)
+
+        self.app.push_screen(TaskCompletion(), callback)
             
 #--------------- TAB 1 ----------------------------
 

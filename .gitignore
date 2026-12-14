@@ -26,4 +26,5 @@ show_scheduler.py
 *.json
 
 *.csv
+*.gif
 
